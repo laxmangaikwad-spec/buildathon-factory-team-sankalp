@@ -1,0 +1,8 @@
+config.json
+runs/
+factory-logs/
+work/
+__pycache__/
+*.pyc
+.env
+node_modules/

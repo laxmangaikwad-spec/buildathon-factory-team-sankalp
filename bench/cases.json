@@ -1,0 +1,8 @@
+[
+  {
+    "name": "sample-word-count",
+    "repo": "bench/sample_repo",
+    "request": "Add a function word_count(text) to textutils that returns how many words the text has. Words are separated by whitespace. Empty text has 0 words and None must raise ValueError. Export it from the package.",
+    "check_cmd": ""
+  }
+]
