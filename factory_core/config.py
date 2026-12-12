@@ -18,7 +18,9 @@ DEFAULTS = {
     "temperature": 0.1,
     "max_tokens": 4096,
     "request_timeout_s": 300,
-    "llm_retries": 3,
+    "llm_retries": 6,               # busy or shared model servers (429/503) are retried with growing waits
+    "llm_retry_max_wait_s": 60,
+    "min_call_interval_s": 0,       # e.g. 3 for a free-tier model limited to about 20 calls a minute
     "price_per_1k_in": 0.0,
     "price_per_1k_out": 0.0,
     "cli_command": "",          # provider=cli: command containing {prompt_file}

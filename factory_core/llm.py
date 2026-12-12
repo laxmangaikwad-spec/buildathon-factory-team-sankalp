@@ -58,25 +58,56 @@ class LLM:
             headers["Authorization"] = "Bearer " + cfg["api_key"]
         data = json.dumps(payload).encode("utf-8")
         last = None
-        for attempt in range(max(1, cfg["llm_retries"])):
+        tries = max(1, int(cfg.get("llm_retries", 6)))
+        cap = float(cfg.get("llm_retry_max_wait_s", 60))
+
+        def wait(attempt, retry_after=None):
+            # growing waits (4, 8, 16, 32 s ... up to the cap); a server "Retry-After" wins when given
+            w = min(cap, 4 * (2 ** attempt))
+            try:
+                if retry_after:
+                    w = min(cap, max(1.0, float(retry_after)))
+            except ValueError:
+                pass
+            if attempt < tries - 1:
+                time.sleep(w)
+
+        for attempt in range(tries):
+            self._pace()
             try:
                 req = urllib.request.Request(url, data=data, headers=headers)
                 with urllib.request.urlopen(req, timeout=cfg["request_timeout_s"]) as r:
                     body = json.loads(r.read().decode("utf-8", "replace"))
+                if isinstance(body, dict) and body.get("error") and not body.get("choices"):
+                    # some gateways report an upstream failure inside a 200 reply
+                    last = "server error in reply: %s" % json.dumps(body["error"])[:400]
+                    wait(attempt)
+                    continue
                 return self._parse(body)
             except urllib.error.HTTPError as e:
                 text = e.read().decode("utf-8", "replace")[:600]
                 if e.code == 400 and tools and ("tool" in text.lower() or "function" in text.lower()):
                     raise ToolsUnsupported(text)
-                if e.code in (429, 500, 502, 503, 504):
+                if e.code in (408, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529):
                     last = "HTTP %s %s" % (e.code, text)
-                    time.sleep(2 * (attempt + 1))
+                    wait(attempt, e.headers.get("Retry-After") if e.headers else None)
                     continue
                 raise LLMError("HTTP %s from the model server: %s" % (e.code, text))
-            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError, ValueError) as e:
                 last = str(e)
-                time.sleep(2 * (attempt + 1))
+                wait(attempt)
         raise LLMError("model server not reachable after retries: %s" % last)
+
+    def _pace(self):
+        """Keep at least min_call_interval_s between calls (free-tier models limit calls per minute)."""
+        gap = float(self.cfg.get("min_call_interval_s") or 0)
+        if gap <= 0:
+            return
+        now = time.time()
+        nxt = getattr(self, "_next_ok", 0)
+        if now < nxt:
+            time.sleep(nxt - now)
+        self._next_ok = time.time() + gap
 
     @staticmethod
     def _parse(body):
