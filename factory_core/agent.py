@@ -55,6 +55,31 @@ class Transcript:
             pass
 
 
+WRITE_TOOLS = ("write_file", "replace_in_file")
+REPEAT_NUDGE = ("NOT RUN: you already made this exact call (same tool, same arguments) and no file has changed "
+                "since, so the result would be identical; it is shown earlier in this conversation. Do not repeat it. "
+                "Next: change files with write_file or replace_in_file, run a different command, or, if the task is "
+                "complete, reply with the final JSON.")
+
+
+def guarded_call(toolbox, call, seen, info):
+    """Run one tool call, refusing exact repeats while nothing has changed (some models loop on
+    re-reading the same file). Any file write clears the memory, so 'edit, re-run tests' still works."""
+    name, args = call["name"], call["arguments"]
+    if name in WRITE_TOOLS:
+        seen.clear()
+        return toolbox.call(name, args)
+    try:
+        sig = name + "\x00" + json.dumps(args, sort_keys=True)
+    except Exception:
+        sig = name + "\x00" + repr(args)
+    if sig in seen:
+        info["repeats_blocked"] = info.get("repeats_blocked", 0) + 1
+        return REPEAT_NUDGE
+    seen.add(sig)
+    return toolbox.call(name, args)
+
+
 def run_agent(run, role, system, user, toolbox, schema, tag):
     """Run one agent to completion. Returns (result_dict_or_None, info)."""
     cfg = run.cfg
@@ -73,6 +98,7 @@ def run_agent(run, role, system, user, toolbox, schema, tag):
     messages = start(mode)
     tr.add("start", {"role": role, "mode": mode, "user": user[:4000]})
     repairs = 0
+    seen = set()          # tool calls made since the last file change (loop guard)
     step = 0
     switched = False
     while step < max_steps:
@@ -109,7 +135,7 @@ def run_agent(run, role, system, user, toolbox, schema, tag):
                     {"id": c["id"], "type": "function",
                      "function": {"name": c["name"], "arguments": json.dumps(c["arguments"])}} for c in calls]})
                 for c in calls:
-                    res = toolbox.call(c["name"], c["arguments"])
+                    res = guarded_call(toolbox, c, seen, info)
                     info["tool_calls"] += 1
                     tr.add("tool", {"name": c["name"], "args": c["arguments"], "result": tail(res, 1500)})
                     messages.append({"role": "tool", "tool_call_id": c["id"], "content": res})
@@ -117,7 +143,7 @@ def run_agent(run, role, system, user, toolbox, schema, tag):
                 messages.append({"role": "assistant", "content": content})
                 results = []
                 for c in calls:
-                    res = toolbox.call(c["name"], c["arguments"])
+                    res = guarded_call(toolbox, c, seen, info)
                     info["tool_calls"] += 1
                     tr.add("tool", {"name": c["name"], "args": c["arguments"], "result": tail(res, 1500)})
                     results.append("TOOL RESULT for %s:\n%s" % (c["name"], res))

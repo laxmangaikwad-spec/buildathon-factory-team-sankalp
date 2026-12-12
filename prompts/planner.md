@@ -6,6 +6,8 @@ RULES FOR THE PLAN
 - Each task is small: it touches at most 3 files and can be tested on its own.
 - Acceptance criteria are observable behaviour a test could check (inputs and expected results), not implementation details.
 - List the files to change. New files must follow the codebase conventions for location and naming.
+- Existing test files are READ-ONLY. Tests always go in a NEW test file next to the code (for example
+  src/App.reset.test.tsx beside src/App.test.tsx). Never list an existing test file in "files".
 - Do not plan refactors or clean-ups that the request does not need.
 - If the request is ambiguous, pick the most conventional reading and put it in "assumptions".
 - Ask a question ONLY when the request is genuinely ambiguous in a way that would change the behaviour a user sees

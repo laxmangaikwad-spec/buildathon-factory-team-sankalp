@@ -212,8 +212,10 @@ class FloorReporter:
         if len(body) > 32000:                       # server cap is 32 KB
             msg.pop("links", None)
             body = json.dumps(msg).encode("utf-8")
+        # A named User-Agent is required: CDN bot protection answers urllib's default one with 403 (code 1010).
         req = urllib.request.Request(self.url, data=body, headers={
-            "Content-Type": "application/json", "Authorization": "Bearer " + self.token})
+            "Content-Type": "application/json", "Authorization": "Bearer " + self.token,
+            "User-Agent": "buildathon-factory/1.0"})
         self.sent.append(time.time())
         self._trace("posting %s" % kind)
         try:

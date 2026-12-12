@@ -511,6 +511,25 @@ class Run:
                 out[i] = str(v).strip()
         return out
 
+    def redirect_protected(self, files, tid):
+        """Existing test files cannot be edited. If the planner lists one, point the task at a NEW test file
+        beside it instead (src/App.test.tsx -> src/App.task2.test.tsx), so the implementer is not told to
+        change a file it may not touch."""
+        if self.cfg.get("allow_edit_existing_tests"):
+            return files
+        out = []
+        for f in files:
+            norm = f.replace("\\", "/").lstrip("./") if f.startswith("./") else f.replace("\\", "/")
+            if norm in self.protected:
+                folder, name = os.path.split(norm)
+                stem, dot, rest = name.partition(".")
+                new = "%s.task%s.%s" % (stem, tid, rest) if dot else "%s.task%s" % (stem, tid)
+                f = (folder + "/" + new) if folder else new
+                self.notes.append("task %s: existing test file %s is protected; using new file %s" % (tid, norm, f))
+            if f not in out:
+                out.append(f)
+        return out
+
     def normalise_tasks(self, tasks):
         out, seen = [], set()
         for i, t in enumerate(tasks[: self.cfg["limits"]["max_tasks"]], 1):
@@ -522,7 +541,7 @@ class Run:
                 tid = max(seen) + 1
             seen.add(tid)
             out.append({"id": tid, "title": str(t.get("title", "task %d" % tid))[:120],
-                        "files": [f for f in (t.get("files") or []) if isinstance(f, str)],
+                        "files": self.redirect_protected([f for f in (t.get("files") or []) if isinstance(f, str)], tid),
                         "acceptance": [a for a in (t.get("acceptance") or []) if isinstance(a, str)] or [self.request],
                         "tests_to_add": [a for a in (t.get("tests_to_add") or []) if isinstance(a, str)],
                         "depends_on": t.get("depends_on") or []})

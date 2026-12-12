@@ -53,7 +53,7 @@ class LLM:
         if tools:
             payload["tools"] = [{"type": "function", "function": t} for t in tools]
             payload["tool_choice"] = "auto"
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", "User-Agent": "buildathon-factory/1.0"}
         if cfg.get("api_key"):
             headers["Authorization"] = "Bearer " + cfg["api_key"]
         data = json.dumps(payload).encode("utf-8")
