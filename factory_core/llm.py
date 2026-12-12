@@ -133,8 +133,14 @@ class LLM:
 
     def ping(self):
         """Doctor check: a tiny round trip. Returns (ok, message)."""
+        full = self.cfg
+        # a short reply limit: a broken server that streams junk must not keep the check busy for minutes
+        # (thinking models need some room before the answer, so not too small)
+        self.cfg = dict(full, max_tokens=min(int(full.get("max_tokens") or 4096), 1024), llm_retries=2)
         try:
             r = self.chat("doctor", [{"role": "user", "content": "Reply with the single word: pong"}])
             return True, (r["content"] or "").strip()[:80]
         except Exception as e:
             return False, str(e)
+        finally:
+            self.cfg = full

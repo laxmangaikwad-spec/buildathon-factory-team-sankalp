@@ -152,7 +152,12 @@ def cmd_doctor(args):
     if cfg["provider"] == "openai":
         llm = LLM(cfg, Usage(cfg))
         good, msg = llm.ping()
-        print("model   : %s  (%s)" % ("reachable" if good else "NOT reachable", msg))
+        if good and "pong" not in msg.lower():
+            # answers, but not sensibly (a broken or overloaded model server can return repeated junk)
+            print("model   : reachable but its answer is WRONG (asked for 'pong', got %r): the model is not working" % msg[:60])
+            good = False
+        else:
+            print("model   : %s  (%s)" % ("reachable" if good else "NOT reachable", msg))
         ok &= good
         if good:
             tools = [{"name": "echo", "description": "Return the text.",
