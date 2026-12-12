@@ -52,6 +52,7 @@ DEFAULTS = {
     "workdir": "",              # where to clone (default: <runs_dir>/work/<repo name>)
     "push": False,              # push every green commit to origin/<main branch>
     "issues_source": "off",     # "github" | "file:<path.json>" | "off"
+    "issues_repo": "",             # owner/name (or URL) to watch for new issues; default: the cloned repo. Set it when working on a fork
     "issues_poll_seconds": 30,
     "issues_include_existing": False,   # treat issues already open at the start as stories too
     "issue_wait_minutes": 15,   # after the last story, wait this long for new issues before finishing

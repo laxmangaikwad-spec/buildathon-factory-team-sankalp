@@ -271,10 +271,14 @@ class Session:
         except ImportError as e:
             self.error("issue watcher unavailable: %s" % e)
             return
-        slug = github_slug(self.repo_url or self.git.remote_url()) if src == "github" else None
+        # a fork pushes to its own repo, but new stories are filed on the original (upstream) repo
+        where = self.cfg.get("issues_repo") or self.repo_url or self.git.remote_url()
+        slug = github_slug(where) if src == "github" else None
         if src == "github" and not slug:
-            self.error("issues: cannot tell the GitHub repo from the remote URL; issue watching is off")
+            self.error("issues: cannot tell the GitHub repo from %r; issue watching is off" % where)
             return
+        if slug:
+            self.log("new stories come from issues on %s/%s" % slug)
         self.watcher = IssueWatcher(self.cfg, slug, self.token)
         include = bool(self.cfg.get("issues_include_existing"))
         known = {s.get("issue_number") for s in self.queue + self.stories if s.get("issue_number")}

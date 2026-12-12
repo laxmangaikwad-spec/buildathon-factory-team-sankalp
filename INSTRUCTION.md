@@ -94,6 +94,21 @@ python3 factory.py run --repo-url https://github.com/you/your-repo.git --request
 
 `--repo-url` switches on `--push` and `--issues github` by default. Override with `--no-push` or `--issues off`. The clone goes to `runs/work/<repo-name>` unless you pass `--workdir DIR`. The token is passed to git through an environment variable for each network call; it is never written into the repo's git config or any log.
 
+#### Working on a fork
+
+When the project lives in someone else's repo and you work on your own fork, the factory pushes to the **fork** but new stories are still filed as issues on the **original** repo. Point the issue watcher there with `--issues-repo owner/name`:
+
+```powershell
+$env:GITHUB_TOKEN = "your-github-token"   # must push to the fork AND read issues of the original repo
+python factory.py run --repo-url https://github.com/you/the-app.git --issues-repo original-owner/the-app --request-file request.txt --freeze-at 17:00
+```
+```bash
+export GITHUB_TOKEN="your-github-token"
+python3 factory.py run --repo-url https://github.com/you/the-app.git --issues-repo original-owner/the-app --request-file request.txt --freeze-at 17:00
+```
+
+Before starting: make the fork, and keep its main branch as the default. A fork of a private repo stays private, and the token's account needs read access to the original repo's issues.
+
 ### 3c. Useful flags
 
 | Flag | Meaning |
@@ -103,6 +118,7 @@ python3 factory.py run --repo-url https://github.com/you/your-repo.git --request
 | `--freeze-at HH:MM` | Local clock time of the freeze. The factory keeps listening for new issues until then (unless `--issue-wait` is given), is finished one minute before it, and this time replaces the `--minutes` budget. A time already past today means tomorrow. |
 | `--push` / `--no-push` | Push each green commit to `origin/<main>` (or not). |
 | `--issues github\|off\|file:PATH` | Where new stories come from. `file:` reads a JSON list (for testing). |
+| `--issues-repo owner/name` | Watch this repo's issues for new stories instead of the cloned one (use it when working on a fork). |
 | `--include-existing-issues` | Also treat issues that are already open at the start as stories. By default only issues opened after the start count. |
 | `--issue-wait MIN` | After the last story, wait this long for another issue before finishing (default 15). |
 | `--keep-open` | Keep waiting for issues until the time budget ends, instead of `--issue-wait`. |

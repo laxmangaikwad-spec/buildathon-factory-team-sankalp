@@ -59,6 +59,8 @@ def apply_session_args(cfg, args, repo_url):
         cfg["push"] = args.push
     if args.issues:
         cfg["issues_source"] = args.issues
+    if args.issues_repo:
+        cfg["issues_repo"] = args.issues_repo
     if args.include_existing_issues:
         cfg["issues_include_existing"] = True
     if args.issue_wait is not None:
@@ -408,6 +410,8 @@ def main():
     r.add_argument("--push", dest="push", action="store_true", default=None, help="push every green commit to origin/<main>")
     r.add_argument("--no-push", dest="push", action="store_false", help="never push")
     r.add_argument("--issues", help="github | off | file:PATH  (where new stories come from)")
+    r.add_argument("--issues-repo", dest="issues_repo",
+                   help="owner/name of the repo whose issues are new stories (when you work on a fork: the original repo)")
     r.add_argument("--include-existing-issues", dest="include_existing_issues", action="store_true",
                    help="treat issues already open at the start as stories too")
     r.add_argument("--issue-wait", dest="issue_wait", type=float, help="minutes to wait for new issues after the last story")
